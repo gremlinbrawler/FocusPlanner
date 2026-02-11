@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      padding: 2rem;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.6rem;
+      font-weight: 600;
+      margin-bottom: 2rem;
+      color: #e94560;
+    }
+
+    /* --- Builder --- */
+    .builder { display: flex; flex-direction: column; gap: 1rem; }
+
+    .segment-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .segment-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      background: #16213e;
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+    }
+
+    .segment-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .segment-row input[type="number"] {
+      width: 70px;
+      text-align: center;
+    }
+
+    input {
+      background: #0f3460;
+      border: 1px solid #1a1a4e;
+      border-radius: 6px;
+      color: #eee;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus { border-color: #e94560; }
+    input::placeholder { color: #556; }
+
+    .unit-label {
+      font-size: 0.8rem;
+      color: #889;
+      white-space: nowrap;
+    }
+
+    .btn-remove {
+      background: none;
+      border: none;
+      color: #556;
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 0 0.25rem;
+      line-height: 1;
+      transition: color 0.2s;
+    }
+    .btn-remove:hover { color: #e94560; }
+
+    .builder-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .btn {
+      padding: 0.6rem 1.2rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-secondary {
+      background: #16213e;
+      color: #ccc;
+      flex: 1;
+    }
+    .btn-secondary:hover { background: #1a2a50; }
+
+    .btn-primary {
+      background: #e94560;
+      color: #fff;
+      flex: 2;
+    }
+    .btn-primary:hover { background: #d63a55; }
+    .btn-primary:disabled {
+      background: #553040;
+      cursor: not-allowed;
+      color: #998;
+    }
+
+    /* --- Timer --- */
+    .timer {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .timer.active { display: flex; }
+    .builder.hidden { display: none; }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 6px;
+      background: #16213e;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: #e94560;
+      border-radius: 3px;
+      transition: width 0.3s linear;
+    }
+
+    .segment-tabs {
+      display: flex;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .seg-tab {
+      padding: 0.3rem 0.7rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      background: #16213e;
+      color: #667;
+      transition: all 0.3s;
+    }
+    .seg-tab.done { background: #0f3460; color: #4a8; }
+    .seg-tab.current { background: #e94560; color: #fff; }
+
+    .timer-label {
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: #ccc;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .timer-display {
+      font-size: 5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+
+    .timer-controls {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .btn-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-icon svg {
+      width: 22px;
+      height: 22px;
+      fill: currentColor;
+    }
+
+    .btn-pause { background: #16213e; color: #ccc; }
+    .btn-pause:hover { background: #1a2a50; }
+
+    .btn-stop { background: #16213e; color: #ccc; }
+    .btn-stop:hover { background: #3a1a1a; color: #e94560; }
+
+    .btn-skip { background: #16213e; color: #ccc; }
+    .btn-skip:hover { background: #1a2a50; }
+
+    /* Audio ping */
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Pomodoro Timer</h1>
+
+    <!-- Session Builder -->
+    <div class="builder" id="builder">
+      <div class="segment-list" id="segmentList"></div>
+      <div class="builder-actions">
+        <button class="btn btn-secondary" id="addBtn">+ Add</button>
+        <button class="btn btn-primary" id="startBtn" disabled>Start Session</button>
+      </div>
+    </div>
+
+    <!-- Timer View -->
+    <div class="timer" id="timer">
+      <div class="segment-tabs" id="segTabs"></div>
+      <div class="timer-label" id="timerLabel">Work</div>
+      <div class="timer-display" id="timerDisplay">25:00</div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="timer-controls">
+        <button class="btn btn-icon btn-stop" id="stopBtn" title="Stop">
+          <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+        </button>
+        <button class="btn btn-icon btn-pause" id="pauseBtn" title="Pause">
+          <svg viewBox="0 0 24 24" id="pauseIcon"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+          <svg viewBox="0 0 24 24" id="playIcon" class="hidden"><polygon points="7,4 21,12 7,20"/></svg>
+        </button>
+        <button class="btn btn-icon btn-skip" id="skipBtn" title="Skip">
+          <svg viewBox="0 0 24 24"><polygon points="5,4 15,12 5,20"/><rect x="16" y="5" width="3" height="14" rx="1"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    // --- State ---
+    let segments = [];
+    let currentIndex = 0;
+    let remaining = 0;   // seconds
+    let totalSeg = 0;    // total seconds for current segment
+    let intervalId = null;
+    let paused = false;
+
+    // --- Builder ---
+    function addSegment(label = '', mins = '') {
+      const id = Date.now() + Math.random();
+      segments.push({ id, label, mins });
+      renderSegments();
+      // Focus the new label input
+      const rows = $('segmentList').children;
+      rows[rows.length - 1].querySelector('input[type="text"]').focus();
+    }
+
+    function removeSegment(id) {
+      segments = segments.filter(s => s.id !== id);
+      renderSegments();
+    }
+
+    function renderSegments() {
+      const list = $('segmentList');
+      list.innerHTML = '';
+      segments.forEach((seg, i) => {
+        const row = document.createElement('div');
+        row.className = 'segment-row';
+        row.innerHTML = `
+          <input type="text" placeholder="Label (e.g. Work)" value="${esc(seg.label)}" data-i="${i}" data-field="label">
+          <input type="number" placeholder="Min" min="1" max="999" value="${seg.mins}" data-i="${i}" data-field="mins">
+          <span class="unit-label">min</span>
+          <button class="btn-remove" data-id="${seg.id}">&times;</button>
+        `;
+        list.appendChild(row);
+      });
+
+      list.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const i = +e.target.dataset.i;
+          const field = e.target.dataset.field;
+          segments[i][field] = field === 'mins' ? e.target.value : e.target.value;
+          updateStartBtn();
+        });
+      });
+
+      list.querySelectorAll('.btn-remove').forEach(btn => {
+        btn.addEventListener('click', e => removeSegment(+btn.dataset.id));
+      });
+
+      updateStartBtn();
+    }
+
+    function updateStartBtn() {
+      const valid = segments.length > 0 && segments.every(s => s.label.trim() && +s.mins > 0);
+      $('startBtn').disabled = !valid;
+    }
+
+    function esc(s) { return s.replace(/"/g, '&quot;'); }
+
+    // Seed with defaults
+    addSegment('Work', 25);
+    addSegment('Break', 5);
+
+    $('addBtn').addEventListener('click', () => addSegment());
+    $('startBtn').addEventListener('click', startSession);
+
+    // --- Timer ---
+    function startSession() {
+      currentIndex = 0;
+      paused = false;
+      $('builder').classList.add('hidden');
+      $('timer').classList.add('active');
+      renderTabs();
+      startSegment(0);
+    }
+
+    function startSegment(i) {
+      currentIndex = i;
+      const seg = segments[i];
+      totalSeg = +seg.mins * 60;
+      remaining = totalSeg;
+      $('timerLabel').textContent = seg.label;
+      updateDisplay();
+      updateProgress();
+      renderTabs();
+
+      clearInterval(intervalId);
+      if (!paused) {
+        intervalId = setInterval(tick, 1000);
+      }
+    }
+
+    function tick() {
+      remaining--;
+      updateDisplay();
+      updateProgress();
+
+      if (remaining <= 0) {
+        clearInterval(intervalId);
+        playBeep();
+        if (currentIndex < segments.length - 1) {
+          startSegment(currentIndex + 1);
+        } else {
+          // All done
+          $('timerLabel').textContent = 'Done!';
+          $('timerDisplay').textContent = '00:00';
+          renderTabs();
+        }
+      }
+    }
+
+    function updateDisplay() {
+      const m = Math.floor(remaining / 60);
+      const s = remaining % 60;
+      $('timerDisplay').textContent =
+        String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      document.title = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} — ${segments[currentIndex]?.label || 'Pomodoro'}`;
+    }
+
+    function updateProgress() {
+      const pct = totalSeg > 0 ? ((totalSeg - remaining) / totalSeg) * 100 : 0;
+      $('progressFill').style.width = pct + '%';
+    }
+
+    function renderTabs() {
+      const container = $('segTabs');
+      container.innerHTML = '';
+      segments.forEach((seg, i) => {
+        const tab = document.createElement('span');
+        tab.className = 'seg-tab';
+        if (i < currentIndex) tab.classList.add('done');
+        if (i === currentIndex) tab.classList.add('current');
+        tab.textContent = `${seg.label} ${seg.mins}m`;
+        container.appendChild(tab);
+      });
+    }
+
+    // Controls
+    $('pauseBtn').addEventListener('click', () => {
+      paused = !paused;
+      $('pauseIcon').classList.toggle('hidden', paused);
+      $('playIcon').classList.toggle('hidden', !paused);
+      if (paused) {
+        clearInterval(intervalId);
+      } else {
+        intervalId = setInterval(tick, 1000);
+      }
+    });
+
+    $('stopBtn').addEventListener('click', () => {
+      clearInterval(intervalId);
+      paused = false;
+      $('pauseIcon').classList.remove('hidden');
+      $('playIcon').classList.add('hidden');
+      $('timer').classList.remove('active');
+      $('builder').classList.remove('hidden');
+      document.title = 'Pomodoro Timer';
+    });
+
+    $('skipBtn').addEventListener('click', () => {
+      clearInterval(intervalId);
+      if (currentIndex < segments.length - 1) {
+        startSegment(currentIndex + 1);
+      } else {
+        $('timerLabel').textContent = 'Done!';
+        $('timerDisplay').textContent = '00:00';
+        $('progressFill').style.width = '100%';
+        renderTabs();
+      }
+    });
+
+    // --- Audio ---
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.2, 0.4].forEach(delay => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.value = 880;
+          osc.type = 'sine';
+          gain.gain.setValueAtTime(0.3, ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.15);
+          osc.start(ctx.currentTime + delay);
+          osc.stop(ctx.currentTime + delay + 0.15);
+        });
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>
